@@ -27,6 +27,33 @@ results = flywheel.run({
 }, num_iterations=1)
 ```
 
+## 自检
+
+不装 torch、transformers、openai 也能跑下面两条命令，全程不联网。
+
+```
+python -m pytest -q
+```
+
+```
+...................                                                      [100%]
+19 passed in 0.32s
+```
+
+```
+python selfcheck.py
+```
+
+```
+[1/4] 包导入 PASS: create_flywheel 与 create_pipeline 可导入
+[2/4] 清洗 PASS: 空白、HTML、标点、空记录
+[3/4] 质量评分 PASS: overall=0.7535
+[4/4] 版本管理 PASS: v1_20261209_183410
+总计 4 项，4 项 PASS，0 项 FAIL
+```
+
+`tests/` 覆盖 `DataCleaner`、`DataQualityEvaluator`、`VersionManager` 和 `DataPipeline`；流水线测试用 monkeypatch 把生成步骤替换成固定样本，版本目录写在 pytest 的临时目录里。
+
 ## 能做什么
 
 - `SyntheticDataGenerator.generate_conversations()` 要求模型返回 JSON 数组，截取前 `num_samples` 条，解析失败时生成 user、assistant 两个字段的占位对。
@@ -48,13 +75,11 @@ results = flywheel.run({
 - `dataflywheel/version_manager.py`：`VersionManager` 维护 `versions.json` 与每个版本的目录，支持父子关系、标签、列表、删除和对比。
 - `dataflywheel/pipeline.py`：`DataPipeline` 把生成、清洗、评估、过滤、建版本、保存串起来，`FlywheelPipeline` 在外面套循环。
 - `dataflywheel/cli.py`：把命令行开关翻译成 `config` 字典，分单次执行和 `--flywheel` 两种模式。
-- `dataflywheel/__init__.py`：导出 `SyntheticDataGenerator`、`DataQualityEvaluator`、`VersionManager`、`DataPipeline`、`DataCleaner`。
+- `dataflywheel/__init__.py`：导出 `SyntheticDataGenerator`、`DataQualityEvaluator`、`VersionManager`、`DataPipeline`、`DataCleaner`、`create_pipeline`、`create_flywheel`。
 - `examples/flywheel_example.py`：用三个机器学习话题跑两轮完整配置并打印每轮计数。
 
 ## 已知限制
 
-- 仓库里没有任何测试文件，清洗规则和四个质量指标的分数都没有断言覆盖。
-- `create_flywheel` 和 `create_pipeline` 没在 `dataflywheel/__init__.py` 里导出，`examples/flywheel_example.py` 第 1 行 `from dataflywheel import create_flywheel` 会抛 ImportError，得从 `dataflywheel.pipeline` 导入。
 - `_call_openai()` 的 `temperature` 固定为 0.7，没有重试也没有超时设置，异常被压成字符串后继续往下传。
 - 解析失败时生成的占位样本形状和真样本一样（`Answer about {topic} 1`），下游单看文件分辨不出来。
 - `DataPipeline.add_step()` 把函数存进 `pipeline_steps`，但 `run()` 从头到尾没读这个列表，自定义步骤不会被执行。

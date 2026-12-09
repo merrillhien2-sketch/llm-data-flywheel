@@ -1,8 +1,6 @@
 from typing import List, Dict, Any, Optional
 from abc import ABC, abstractmethod
 import json
-from transformers import AutoTokenizer, AutoModelForCausalLM
-import torch
 
 
 class SyntheticGenerator(ABC):
@@ -19,23 +17,26 @@ class LLMGenerator(SyntheticGenerator):
     def __init__(self, model_name: str = "gpt-4o", api_key: Optional[str] = None, device: str = "auto"):
         self.model_name = model_name
         self.api_key = api_key
-        self.device = device if device != "auto" else ("cuda" if torch.cuda.is_available() else "cpu")
+        self.device = device
         self.tokenizer = None
         self.model = None
         self._load_model()
 
     def _load_model(self):
         if self.model_name.startswith("gpt"):
-            pass
-        else:
-            self.tokenizer = AutoTokenizer.from_pretrained(self.model_name)
-            self.model = AutoModelForCausalLM.from_pretrained(
-                self.model_name,
-                torch_dtype=torch.float16,
-                device_map="auto"
-            )
-            if self.tokenizer.pad_token is None:
-                self.tokenizer.pad_token = self.tokenizer.eos_token
+            return
+        import torch
+        from transformers import AutoTokenizer, AutoModelForCausalLM
+        if self.device == "auto":
+            self.device = "cuda" if torch.cuda.is_available() else "cpu"
+        self.tokenizer = AutoTokenizer.from_pretrained(self.model_name)
+        self.model = AutoModelForCausalLM.from_pretrained(
+            self.model_name,
+            torch_dtype=torch.float16,
+            device_map="auto"
+        )
+        if self.tokenizer.pad_token is None:
+            self.tokenizer.pad_token = self.tokenizer.eos_token
 
     def generate(self, prompt: str, num_samples: int = 1) -> List[str]:
         results = []
@@ -72,6 +73,7 @@ class LLMGenerator(SyntheticGenerator):
             return f"Error: {str(e)}"
 
     def _call_local_model(self, prompt: str) -> str:
+        import torch
         inputs = self.tokenizer(prompt, return_tensors="pt").to(self.device)
         with torch.no_grad():
             outputs = self.model.generate(
