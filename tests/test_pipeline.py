@@ -35,8 +35,8 @@ def test_pipeline_runs_each_step(tmp_path, monkeypatch):
 
     results = pipeline.run({
         "generate": {"type": "conversations", "topics": ["demo"], "num_samples": 4},
-        "clean": {"truncate_length": 10000},
-        "evaluate": {"required_fields": []},
+        "clean": {},
+        "evaluate": {"required_fields": ["user", "assistant"]},
         "filter": {"quality_threshold": 0.5},
         "save": str(save_path),
     })

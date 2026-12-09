@@ -32,7 +32,7 @@ class DataPipeline:
             results["generated_count"] = len(data)
             print(f"Generated {len(data)} samples")
 
-        if config.get("clean") and data:
+        if config.get("clean") is not None and data:
             print("Step: Cleaning data")
             data = self.cleaner.clean(data)
             data = self.cleaner.filter_empty(data)
@@ -44,8 +44,9 @@ class DataPipeline:
 
         if config.get("evaluate") and data:
             print("Step: Evaluating data quality")
-            if config["evaluate"].get("required_fields"):
-                self.evaluator = DataQualityEvaluator(required_fields=config["evaluate"]["required_fields"])
+            required_fields = config["evaluate"].get("required_fields")
+            if required_fields:
+                data = self.cleaner.validate_format(data, required_fields)
             evaluation = self.evaluator.evaluate(data)
             results["evaluation"] = evaluation
             print(f"Overall quality score: {evaluation['average']['overall']:.4f}")
